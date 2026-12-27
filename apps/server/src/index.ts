@@ -12,20 +12,28 @@ const VAULT_PATH = path.resolve(
   process.env.LANDA_VAULT_PATH ?? path.resolve(__dirname, '../../../vault')
 );
 
+const HOST = process.env.HOST;
 const defaultWebDist = path.resolve(__dirname, '../../web/dist');
-const WEB_DIST = process.env.LANDA_WEB_DIST ?? (fs.existsSync(defaultWebDist) ? defaultWebDist : undefined);
+const WEB_DIST =
+  process.env.LANDA_WEB_DIST ??
+  (fs.existsSync(path.join(defaultWebDist, 'index.html')) ? defaultWebDist : undefined);
+const ALLOW_REGISTRATION = process.env.LANDA_ALLOW_REGISTRATION !== 'false';
 
 const engine = createLandaEngine(VAULT_PATH, { watch: true });
-const app = createServerApp(engine, { webDistDir: WEB_DIST });
+const app = createServerApp(engine, {
+  webDist: WEB_DIST,
+  allowRegistration: ALLOW_REGISTRATION,
+});
 const collab = new YjsCollabServer(engine);
 
 const server = serve(
   {
     fetch: app.fetch,
     port: PORT,
+    hostname: HOST,
   },
   (info) => {
-    console.log(`[LandaNotes] Server running at http://0.0.0.0:${info.port}`);
+    console.log(`[LandaNotes] Server running at http://localhost:${info.port}`);
     console.log(`[LandaNotes] Vault directory: ${VAULT_PATH}`);
     if (WEB_DIST) {
       console.log(`[LandaNotes] Serving web UI from: ${WEB_DIST}`);

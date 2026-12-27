@@ -4,10 +4,15 @@ import { api, type User } from '../../api/client';
 
 interface AuthScreenProps {
   needsSetup: boolean;
+  registrationOpen: boolean;
   onAuthenticated: (user: User) => void;
 }
 
-export const AuthScreen: React.FC<AuthScreenProps> = ({ needsSetup, onAuthenticated }) => {
+export const AuthScreen: React.FC<AuthScreenProps> = ({
+  needsSetup,
+  registrationOpen,
+  onAuthenticated,
+}) => {
   const [mode, setMode] = useState<'login' | 'register'>(needsSetup ? 'register' : 'login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -54,7 +59,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ needsSetup, onAuthentica
               <strong>Configuración inicial:</strong> crea la primera cuenta (será administrador de la bóveda).
             </span>
           </div>
-        ) : (
+        ) : registrationOpen ? (
           <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-zinc-950/70 border border-zinc-800 mb-6">
             <button
               type="button"
@@ -85,7 +90,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ needsSetup, onAuthentica
               Crear cuenta
             </button>
           </div>
-        )}
+        ) : null}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (

@@ -27,6 +27,7 @@ export function App() {
 
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [dark, setDark] = useState(true);
 
@@ -68,6 +69,7 @@ export function App() {
       .authStatus()
       .then((res) => {
         setNeedsSetup(res.needsSetup);
+        setRegistrationOpen(res.registrationOpen);
         setUser(res.user);
       })
       .finally(() => setLoadingAuth(false));
@@ -182,6 +184,7 @@ export function App() {
     return (
       <AuthScreen
         needsSetup={needsSetup}
+        registrationOpen={registrationOpen}
         onAuthenticated={(u) => {
           setNeedsSetup(false);
           setUser(u);

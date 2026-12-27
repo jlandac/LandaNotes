@@ -1,44 +1,19 @@
-FROM node:24-slim AS builder
-
+FROM node:24-slim AS build
 WORKDIR /app
+COPY . .
+RUN npm ci && npm run build && npm prune --omit=dev
 
-# Copy workspace manifests first for Docker layer caching
-COPY package.json package-lock.json* tsconfig.base.json ./
-COPY packages/core/package.json packages/core/tsconfig.json ./packages/core/
-COPY apps/server/package.json apps/server/tsconfig.json ./apps/server/
-COPY apps/mcp/package.json apps/mcp/tsconfig.json ./apps/mcp/
-COPY apps/web/package.json apps/web/tsconfig.json ./apps/web/
-COPY apps/desktop/package.json ./apps/desktop/
-
-RUN npm ci || npm install
-
-# Copy source code and build all packages
-COPY packages ./packages
-COPY apps ./apps
-
-RUN npm run build
-
-# Production runtime stage
-FROM node:24-slim AS runner
-
+FROM node:24-slim
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3001 \
+    LANDA_VAULT_PATH=/data/vault \
+    LANDA_WEB_DIST=/app/apps/web/dist
 WORKDIR /app
-ENV NODE_ENV=production
-ENV PORT=3001
-ENV LANDA_VAULT_PATH=/data/vault
-ENV LANDA_WEB_DIST=/app/apps/web/dist
-
-COPY --from=builder /app/package.json /app/package-lock.json* ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/packages/core/package.json ./packages/core/
-COPY --from=builder /app/packages/core/dist ./packages/core/dist
-COPY --from=builder /app/apps/server/package.json ./apps/server/
-COPY --from=builder /app/apps/server/dist ./apps/server/dist
-COPY --from=builder /app/apps/mcp/package.json ./apps/mcp/
-COPY --from=builder /app/apps/mcp/dist ./apps/mcp/dist
-COPY --from=builder /app/apps/web/dist ./apps/web/dist
-
-RUN mkdir -p /data/vault
-
+COPY --from=build --chown=node:node /app ./
+RUN mkdir -p /data/vault && chown -R node:node /data
+USER node
 EXPOSE 3001
-
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
+  CMD node -e "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 CMD ["node", "apps/server/dist/index.js"]
