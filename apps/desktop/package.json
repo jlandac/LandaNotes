@@ -1,0 +1,9 @@
+{
+  "name": "@landanotes/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "npx @tauri-apps/cli@^2 dev",
+    "build": "npx @tauri-apps/cli@^2 build"
+  }
+}

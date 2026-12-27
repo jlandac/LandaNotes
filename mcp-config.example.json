@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "landanotes": {
+      "command": "node",
+      "args": [
+        "/home/juan/Documentos/Proyectos/LandaNotes/apps/mcp/dist/index.js"
+      ],
+      "env": {
+        "LANDA_VAULT_PATH": "/home/juan/Documentos/Proyectos/LandaNotes/vault"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "name": "landanotes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,magenta \"npm run dev -w @landanotes/server\" \"npm run dev -w @landanotes/web\"",
+    "dev:server": "npm run dev -w @landanotes/server",
+    "dev:web": "npm run dev -w @landanotes/web",
+    "dev:mcp": "npm run dev -w @landanotes/mcp",
+    "dev:desktop": "npm run dev -w @landanotes/desktop",
+    "build": "npm run build -w @landanotes/core && npm run build -w @landanotes/server && npm run build -w @landanotes/mcp && npm run build -w @landanotes/web",
+    "build:desktop": "npm run build -w @landanotes/desktop",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
