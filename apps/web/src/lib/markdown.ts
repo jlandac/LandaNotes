@@ -50,11 +50,15 @@ function replaceWikilinksInMarkdown(md: string): string {
   return parts
     .map((part, idx) => {
       if (idx % 2 === 1) return part; // code segment
-      return part.replace(/\[\[([^[\]|]+)(?:\|([^[\]]+))?\]\]/g, (_m, rawTarget: string, rawLabel?: string) => {
-        const target = rawTarget.trim();
-        const label = (rawLabel ?? rawTarget).trim();
-        return `<span data-wikilink="${escapeAttr(target)}" data-label="${escapeAttr(label)}">${escapeAttr(label)}</span>`;
-      });
+      // Match both [[Target]] and Turndown-escaped \[\[Target\]\]
+      return part.replace(
+        /\\?\[\\?\[([^[\]|\\]+)(?:\\?\|([^[\]\\]+))?\\?\]\\?\]/g,
+        (_m, rawTarget: string, rawLabel?: string) => {
+          const target = rawTarget.trim();
+          const label = (rawLabel ?? rawTarget).trim();
+          return `<span data-wikilink="${escapeAttr(target)}" data-label="${escapeAttr(label)}">${escapeAttr(label)}</span>`;
+        }
+      );
     })
     .join('');
 }

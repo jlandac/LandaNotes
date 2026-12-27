@@ -50,7 +50,10 @@ export function createServerApp(
     app.use('/assets/*', serveStatic({ root }));
     app.get('/assets/*', (c) => c.text('Not found', 404));
     // Client-side routes such as /s/:token
-    app.get('*', (c) => c.html(indexHtml));
+    app.get('*', (c) => {
+      c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
+      return c.html(indexHtml);
+    });
   }
 
   app.onError((err, c) => {

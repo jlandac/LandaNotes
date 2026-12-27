@@ -84,7 +84,7 @@ export function extractWikilinks(markdownBody: string): string[] {
     .replace(/`[^`]*`/g, '');
 
   const targets = new Set<string>();
-  const regex = /\[\[([^[\]|#]+)(?:#[^[\]|]+)?(?:\|[^[\]]+)?\]\]/g;
+  const regex = /\\?\[\\?\[([^[\]|#\\]+)(?:#[^[\]|\\]+)?(?:\\?\|[^[\]\\]+)?\\?\]\\?\]/g;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(cleaned)) !== null) {
     const target = match[1].trim();
