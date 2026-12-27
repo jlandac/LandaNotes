@@ -58,6 +58,22 @@ npm run dev:desktop
 npm run build:desktop
 ```
 
+## Despliegue en VPS (Docker)
+
+En producción, `apps/server` sirve en un único puerto la interfaz compilada, la API, SSE y los WebSockets.
+
+```bash
+git clone https://github.com/jlandac/LandaNotes.git && cd LandaNotes
+mkdir -p ~/landanotes-data/vault
+printf 'LANDA_VAULT_DIR=%s\nLANDA_UID=%s\nLANDA_GID=%s\n' ~/landanotes-data/vault "$(id -u)" "$(id -g)" > .env
+docker compose up -d --build
+```
+
+- Las notas y la base de datos (usuarios, permisos) quedan en `LANDA_VAULT_DIR`: es la carpeta de la que hay que hacer copia.
+- El puerto `3001` solo escucha en `127.0.0.1`. Para acceder desde tu red de Tailscale: `sudo tailscale serve --bg --https=8443 http://127.0.0.1:3001`.
+- La primera cuenta que se crea es la de administrador y después el registro se cierra. Para dar de alta a más personas, pon `LANDA_ALLOW_REGISTRATION=true` en `.env` y repite `docker compose up -d`.
+- Detrás de un proxy con HTTPS, este debe enviar `X-Forwarded-Proto` para que la cookie de sesión sea segura.
+
 ## Pruebas y compilación
 
 ```bash
