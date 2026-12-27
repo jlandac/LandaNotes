@@ -38,6 +38,7 @@ export function createAuthRoutes(engine: LandaEngine): Hono<AuthEnv> {
       setCookie(c, SESSION_COOKIE_NAME, session.token, {
         httpOnly: true,
         sameSite: 'Lax',
+        secure: process.env.LANDA_SECURE_COOKIE === 'true',
         path: '/',
         maxAge: 60 * 60 * 24 * 30,
       });
@@ -54,6 +55,7 @@ export function createAuthRoutes(engine: LandaEngine): Hono<AuthEnv> {
       setCookie(c, SESSION_COOKIE_NAME, result.sessionToken, {
         httpOnly: true,
         sameSite: 'Lax',
+        secure: process.env.LANDA_SECURE_COOKIE === 'true',
         path: '/',
         maxAge: 60 * 60 * 24 * 30,
       });

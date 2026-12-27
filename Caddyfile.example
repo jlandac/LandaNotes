@@ -1,0 +1,4 @@
+# Ejemplo de Caddyfile para HTTPS automático en VPS (incluye soporte nativo para WebSockets Yjs y SSE)
+notas.tudominio.com {
+    reverse_proxy 127.0.0.1:3001
+}

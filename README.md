@@ -58,6 +58,19 @@ npm run dev:desktop
 npm run build:desktop
 ```
 
+## Despliegue en VPS (Docker)
+
+En producción, `apps/server` sirve automáticamente la interfaz compilada (`apps/web/dist`), la API REST, SSE y los WebSockets colaborativos Yjs en un único puerto (`3001`).
+
+```bash
+git clone <URL_DE_TU_REPO> LandaNotes
+cd LandaNotes
+docker compose up -d --build
+```
+
+- Tus notas Markdown y el índice SQLite persisten en `./vault` (montado en `/data/vault`).
+- Para HTTPS automático en dominio propio, usa [Caddyfile.example](./Caddyfile.example) y pon `LANDA_SECURE_COOKIE=true` en `docker-compose.yml`.
+
 ## Pruebas y compilación
 
 ```bash

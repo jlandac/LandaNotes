@@ -15,6 +15,7 @@ import {
   CheckSquare,
   Code2,
   Eye,
+  FileText,
   Heading1,
   Heading2,
   Heading3,
@@ -28,8 +29,9 @@ import {
   Tag,
   X,
 } from 'lucide-react';
-import { api, type Note, type NoteLinksResponse } from '../../api/client';
+import { api, type Note, type NoteLinksResponse, type NoteSummary } from '../../api/client';
 import { htmlToMarkdown, markdownToHtml } from '../../lib/markdown';
+import { WikilinkExtension } from './WikilinkExtension';
 
 interface NoteEditorProps {
   note: Note;
@@ -83,6 +85,28 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [linksData, setLinksData] = useState<NoteLinksResponse>({ backlinks: [], outgoing: [] });
+  const [allNotes, setAllNotes] = useState<NoteSummary[]>([]);
+  const [wikiSuggest, setWikiSuggest] = useState<{
+    query: string;
+    from: number;
+    to: number;
+    top: number;
+    left: number;
+  } | null>(null);
+  const [wikiIndex, setWikiIndex] = useState(0);
+
+  const allNotesRef = useRef<NoteSummary[]>([]);
+  allNotesRef.current = allNotes;
+  const onNavigateRef = useRef(onNavigateNote);
+  onNavigateRef.current = onNavigateNote;
+
+  useEffect(() => {
+    if (shareToken) return;
+    api
+      .listNotes()
+      .then((res) => setAllNotes(res.notes))
+      .catch(() => {});
+  }, [note.path, note.updatedAt, shareToken]);
 
   useEffect(() => {
     if (shareToken) return;
@@ -91,6 +115,23 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       .then(setLinksData)
       .catch(() => setLinksData({ backlinks: [], outgoing: [] }));
   }, [note.path, note.updatedAt, shareToken]);
+
+  const resolveAndNavigateWikilink = (rawTarget: string) => {
+    const key = rawTarget.replace(/\.md$/i, '').trim().toLowerCase();
+    const notes = allNotesRef.current;
+    const found = notes.find((n) => {
+      const pathNoExt = n.path.replace(/\.md$/i, '').toLowerCase();
+      const baseName = (n.path.split('/').pop() ?? n.path).replace(/\.md$/i, '').toLowerCase();
+      return (
+        pathNoExt === key ||
+        baseName === key ||
+        n.title.trim().toLowerCase() === key
+      );
+    });
+    if (found) {
+      onNavigateRef.current?.(found.path);
+    }
+  };
 
   const hydratedRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -181,20 +222,72 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
         TaskItem.configure({ nested: true }),
         Link.configure({ openOnClick: false }),
         Typography,
+        WikilinkExtension.configure({
+          onClickLink: (target) => resolveAndNavigateWikilink(target),
+        }),
         Collaboration.configure({ document: collab.doc }),
         CollaborationCursor.configure({
           provider: collab.provider,
           user: { name: userName, color: userColor },
         }),
       ],
+      editorProps: {
+        handleKeyDown: (_view, event) => {
+          if (wikiSuggestRef.current) {
+            const suggestions = filteredWikiNotesRef.current;
+            if (event.key === 'Escape') {
+              setWikiSuggest(null);
+              return true;
+            }
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              setWikiIndex((i) => (suggestions.length ? (i + 1) % suggestions.length : 0));
+              return true;
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              setWikiIndex((i) =>
+                suggestions.length ? (i - 1 + suggestions.length) % suggestions.length : 0
+              );
+              return true;
+            }
+            if (event.key === 'Enter' && suggestions.length > 0) {
+              event.preventDefault();
+              const chosen = suggestions[wikiIndexRef.current] ?? suggestions[0];
+              if (chosen) insertSelectedWikilinkRef.current(chosen);
+              return true;
+            }
+          }
+          return false;
+        },
+      },
       onUpdate: ({ editor: ed }) => {
         const { from } = ed.state.selection;
-        const textBefore = ed.state.doc.textBetween(Math.max(0, from - 2), from, '\n');
-        if (!isReadOnly && (textBefore === '/' || textBefore.endsWith(' /') || textBefore.endsWith('\n/'))) {
-          setSlashOpen(true);
-          setSlashIndex(0);
-        } else if (slashOpen) {
+        // Detect [[ wikilink autocomplete trigger in current line
+        const textBeforeLine = ed.state.doc.textBetween(Math.max(0, from - 60), from, '\n');
+        const wikiMatch = !isReadOnly ? textBeforeLine.match(/\[\[([^[\]\n]*)$/) : null;
+        if (wikiMatch) {
+          const query = wikiMatch[1];
+          const matchFrom = from - wikiMatch[0].length;
+          const coords = ed.view.coordsAtPos(from);
+          setWikiSuggest({
+            query,
+            from: matchFrom,
+            to: from,
+            top: coords.bottom + 6,
+            left: Math.min(coords.left, window.innerWidth - 300),
+          });
+          setWikiIndex(0);
           setSlashOpen(false);
+        } else {
+          setWikiSuggest(null);
+          const textBefore = ed.state.doc.textBetween(Math.max(0, from - 2), from, '\n');
+          if (!isReadOnly && (textBefore === '/' || textBefore.endsWith(' /') || textBefore.endsWith('\n/'))) {
+            setSlashOpen(true);
+            setSlashIndex(0);
+          } else if (slashOpen) {
+            setSlashOpen(false);
+          }
         }
         if (hydratedRef.current) {
           scheduleSave({ html: ed.getHTML() });
@@ -230,6 +323,41 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
       };
     }
   }, [editor, collab, note.content]);
+
+  const filteredWikiNotes = useMemo(() => {
+    if (!wikiSuggest) return [];
+    const q = wikiSuggest.query.trim().toLowerCase();
+    return allNotes
+      .filter((n) => n.path !== note.path)
+      .filter(
+        (n) =>
+          !q ||
+          n.title.toLowerCase().includes(q) ||
+          n.path.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [wikiSuggest, allNotes, note.path]);
+
+  const insertSelectedWikilink = (targetNote: NoteSummary) => {
+    if (!editor || !wikiSuggest) return;
+    const target = targetNote.path.replace(/\.md$/i, '');
+    editor
+      .chain()
+      .focus()
+      .deleteRange({ from: wikiSuggest.from, to: wikiSuggest.to })
+      .insertWikilink({ target, label: targetNote.title })
+      .run();
+    setWikiSuggest(null);
+  };
+
+  const wikiSuggestRef = useRef(wikiSuggest);
+  wikiSuggestRef.current = wikiSuggest;
+  const filteredWikiNotesRef = useRef(filteredWikiNotes);
+  filteredWikiNotesRef.current = filteredWikiNotes;
+  const wikiIndexRef = useRef(wikiIndex);
+  wikiIndexRef.current = wikiIndex;
+  const insertSelectedWikilinkRef = useRef(insertSelectedWikilink);
+  insertSelectedWikilinkRef.current = insertSelectedWikilink;
 
   const removeTrailingSlash = () => {
     if (!editor) return;
@@ -548,6 +676,46 @@ export const NoteEditor: React.FC<NoteEditorProps> = ({
 
           {/* TipTap Editor */}
           <EditorContent editor={editor} />
+
+          {/* Floating [[ Wikilink Autocomplete Popover */}
+          {wikiSuggest && (
+            <div
+              style={{ top: wikiSuggest.top, left: wikiSuggest.left }}
+              className="fixed z-50 w-72 rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-100 shadow-2xl p-1.5 space-y-0.5"
+            >
+              <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 flex items-center justify-between">
+                <span>Enlazar página</span>
+                <span className="font-mono text-zinc-600">↑↓ · Enter</span>
+              </div>
+              {filteredWikiNotes.length > 0 ? (
+                filteredWikiNotes.map((item, idx) => (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      insertSelectedWikilink(item);
+                    }}
+                    className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition cursor-pointer ${
+                      idx === wikiIndex ? 'bg-indigo-600/25 text-indigo-200' : 'hover:bg-zinc-800'
+                    }`}
+                  >
+                    <FileText className="h-3.5 w-3.5 text-indigo-400 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium truncate">{item.title}</div>
+                      <div className="text-[10px] text-zinc-500 truncate">{item.path}</div>
+                    </div>
+                  </button>
+                ))
+              ) : (
+                <div className="px-2.5 py-2 text-xs text-zinc-500">
+                  {wikiSuggest.query.trim()
+                    ? `No hay coincidencias para «${wikiSuggest.query}»`
+                    : 'No hay otras páginas para enlazar'}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Wikilinks & Backlinks Panel */}
           {!shareToken && (linksData.outgoing.length > 0 || linksData.backlinks.length > 0) && (
