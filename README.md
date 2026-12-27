@@ -72,6 +72,8 @@ docker compose up -d --build
 - Las notas y la base de datos (usuarios, permisos) quedan en `LANDA_VAULT_DIR`: es la carpeta de la que hay que hacer copia.
 - El puerto `3001` solo escucha en `127.0.0.1`. Para acceder desde tu red de Tailscale: `sudo tailscale serve --bg --https=8443 http://127.0.0.1:3001`.
 - La primera cuenta que se crea es la de administrador y después el registro se cierra. Para dar de alta a más personas, pon `LANDA_ALLOW_REGISTRATION=true` en `.env` y repite `docker compose up -d`.
+- Para actualizar: `git pull && docker compose up -d --build`.
+- Para un dominio propio con HTTPS automático, usa [Caddyfile.example](./Caddyfile.example).
 - Detrás de un proxy con HTTPS, este debe enviar `X-Forwarded-Proto` para que la cookie de sesión sea segura.
 
 ## Pruebas y compilación

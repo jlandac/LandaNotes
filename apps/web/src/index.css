@@ -122,6 +122,36 @@
   height: 0;
 }
 
+/* Clickable Wikilink styling */
+.ProseMirror .wikilink-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: #818cf8;
+  background: rgba(99, 102, 241, 0.14);
+  border-bottom: 1px solid rgba(129, 140, 248, 0.45);
+  border-radius: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.ProseMirror .wikilink-pill:hover {
+  background: rgba(99, 102, 241, 0.28);
+  color: #a5b4fc;
+}
+
+.light .ProseMirror .wikilink-pill {
+  color: #4f46e5;
+  background: rgba(99, 102, 241, 0.1);
+  border-bottom-color: rgba(79, 70, 229, 0.4);
+}
+
+.light .ProseMirror .wikilink-pill:hover {
+  background: rgba(99, 102, 241, 0.2);
+}
+
 /* Collaborative cursor styling */
 .collaboration-cursor__caret {
   border-left: 2px solid #6366f1;
