@@ -122,4 +122,41 @@ describe('@landanotes/server HTTP API & Sharing', () => {
     });
     expect(guestWrite.status).toBe(403);
   });
+
+  const register = (app: ReturnType<typeof createServerApp>, email: string, headers = {}) =>
+    app.request('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ name: 'Test', email, password: 'password123' }),
+    });
+
+  it('only allows the first account when registration is closed', async () => {
+    const app = createServerApp(engine, { allowRegistration: false });
+    expect((await register(app, 'admin@landa.dev')).status).toBe(201);
+    expect((await register(app, 'other@landa.dev')).status).toBe(403);
+    const status = await (await app.request('/api/auth/status')).json();
+    expect(status).toMatchObject({ needsSetup: false, registrationOpen: false });
+  });
+
+  it('marks the session cookie as secure only behind HTTPS', async () => {
+    const app = createServerApp(engine);
+    const plain = await register(app, 'plain@landa.dev');
+    const tls = await register(app, 'tls@landa.dev', { 'X-Forwarded-Proto': 'https' });
+    expect(plain.headers.get('set-cookie')).not.toContain('Secure');
+    expect(tls.headers.get('set-cookie')).toContain('Secure');
+  });
+
+  it('serves the web app with client-side routes without hiding API 404s', async () => {
+    const webDist = path.join(tmpDir, 'web');
+    fs.mkdirSync(path.join(webDist, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(webDist, 'index.html'), '<title>LandaNotes</title>');
+    fs.writeFileSync(path.join(webDist, 'assets', 'app.js'), 'console.log(1)');
+    const app = createServerApp(engine, { webDist });
+
+    expect(await (await app.request('/')).text()).toContain('LandaNotes');
+    expect(await (await app.request('/s/some-token')).text()).toContain('LandaNotes');
+    expect(await (await app.request('/assets/app.js')).text()).toBe('console.log(1)');
+    expect((await app.request('/assets/missing.js')).status).toBe(404);
+    expect((await app.request('/api/missing')).status).toBe(404);
+  });
 });

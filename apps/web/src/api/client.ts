@@ -169,7 +169,12 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 export const api = {
   // Auth
   authStatus: () =>
-    request<{ needsSetup: boolean; authenticated: boolean; user: User | null }>('/api/auth/status'),
+    request<{
+      needsSetup: boolean;
+      registrationOpen: boolean;
+      authenticated: boolean;
+      user: User | null;
+    }>('/api/auth/status'),
   register: (payload: { email: string; name: string; password: string }) =>
     request<{ user: User }>('/api/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
   login: (payload: { email: string; password: string }) =>

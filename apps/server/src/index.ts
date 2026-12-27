@@ -9,14 +9,22 @@ const VAULT_PATH = path.resolve(
   process.env.LANDA_VAULT_PATH ?? path.resolve(process.cwd(), '../../vault')
 );
 
+const HOST = process.env.HOST;
+const WEB_DIST = process.env.LANDA_WEB_DIST;
+const ALLOW_REGISTRATION = process.env.LANDA_ALLOW_REGISTRATION !== 'false';
+
 const engine = createLandaEngine(VAULT_PATH, { watch: true });
-const app = createServerApp(engine);
+const app = createServerApp(engine, {
+  webDist: WEB_DIST,
+  allowRegistration: ALLOW_REGISTRATION,
+});
 const collab = new YjsCollabServer(engine);
 
 const server = serve(
   {
     fetch: app.fetch,
     port: PORT,
+    hostname: HOST,
   },
   (info) => {
     console.log(`[LandaNotes] Server running at http://localhost:${info.port}`);

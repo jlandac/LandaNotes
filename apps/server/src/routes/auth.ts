@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import type { LandaEngine } from '@landanotes/core';
 import {
@@ -8,7 +8,21 @@ import {
   requireUser,
 } from '../middleware/auth.js';
 
-export function createAuthRoutes(engine: LandaEngine): Hono<AuthEnv> {
+function setSessionCookie(c: Context<AuthEnv>, token: string): void {
+  setCookie(c, SESSION_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    // TLS terminates at the reverse proxy, which reports it in this header
+    secure: c.req.header('X-Forwarded-Proto') === 'https',
+    path: '/',
+    maxAge: 60 * 60 * 24 * 30,
+  });
+}
+
+export function createAuthRoutes(
+  engine: LandaEngine,
+  allowRegistration = true
+): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
 
   app.get('/status', (c) => {
@@ -16,12 +30,16 @@ export function createAuthRoutes(engine: LandaEngine): Hono<AuthEnv> {
     const user = c.get('user');
     return c.json({
       needsSetup: userCount === 0,
+      registrationOpen: allowRegistration || userCount === 0,
       authenticated: Boolean(user),
       user,
     });
   });
 
   app.post('/register', async (c) => {
+    if (!allowRegistration && engine.auth.countUsers() > 0) {
+      throw new HttpError(403, 'El registro de cuentas nuevas está desactivado');
+    }
     const body = (await c.req.json()) as {
       email?: string;
       name?: string;
@@ -35,12 +53,7 @@ export function createAuthRoutes(engine: LandaEngine): Hono<AuthEnv> {
         password: body.password ?? '',
       });
       const session = engine.auth.createSession(user.id);
-      setCookie(c, SESSION_COOKIE_NAME, session.token, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30,
-      });
+      setSessionCookie(c, session.token);
       return c.json({ user }, 201);
     } catch (err) {
       throw new HttpError(400, err instanceof Error ? err.message : 'Registration failed');
@@ -51,12 +64,7 @@ export function createAuthRoutes(engine: LandaEngine): Hono<AuthEnv> {
     const body = (await c.req.json()) as { email?: string; password?: string };
     try {
       const result = engine.auth.login(body.email ?? '', body.password ?? '');
-      setCookie(c, SESSION_COOKIE_NAME, result.sessionToken, {
-        httpOnly: true,
-        sameSite: 'Lax',
-        path: '/',
-        maxAge: 60 * 60 * 24 * 30,
-      });
+      setSessionCookie(c, result.sessionToken);
       return c.json({ user: result.user });
     } catch (err) {
       throw new HttpError(401, err instanceof Error ? err.message : 'Login failed');
